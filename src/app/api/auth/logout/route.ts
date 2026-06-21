@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth";
+import { jsonNoStore } from "@/lib/http";
 
 export async function POST() {
-  const response = NextResponse.json({ ok: true });
+  const response = jsonNoStore({ ok: true });
   response.cookies.set(SESSION_COOKIE, "", {
     httpOnly: true,
     sameSite: "lax",

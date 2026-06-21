@@ -11,16 +11,19 @@ Follow these steps to create the AWS resources and credentials needed by the Cou
 2. Enter a user name such as `cm-service-user`.
 3. **Programmatic access**: Enable the checkbox (if the wizard still asks, choose “Application running outside AWS”).
 4. **Console access** (optional): leave disabled unless you plan to sign in with this user. If enabled, let AWS auto-generate the initial password.
-5. Permissions:
-   - Quick start: attach the AWS managed policy `AmazonDynamoDBFullAccess`.
-   - Recommended: click `Create policy`, choose `JSON`, and paste:
+5. Permissions (least privilege — do **not** use `AmazonDynamoDBFullAccess`):
+   - Click `Create policy`, choose `JSON`, and paste:
      ```json
      {
        "Version": "2012-10-17",
        "Statement": [
          {
            "Effect": "Allow",
-           "Action": ["dynamodb:GetItem", "dynamodb:PutItem"],
+           "Action": [
+             "dynamodb:GetItem",
+             "dynamodb:PutItem",
+             "dynamodb:Query"
+           ],
            "Resource": [
              "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/cm-users",
              "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/cm-matches"
@@ -29,7 +32,7 @@ Follow these steps to create the AWS resources and credentials needed by the Cou
        ]
      }
      ```
-     Replace `REGION`, `ACCOUNT_ID`, and the table names with your actual values, save, then attach this policy to the new user.
+     `dynamodb:Query` is required because the dashboard lists a user's matches via a `Query`. Replace `REGION`, `ACCOUNT_ID`, and the table names with your actual values, save, then attach this policy to the new user.
 6. Finish the wizard and download the `.csv` file that contains the `Access key ID` and `Secret access key`. You only see the secret once—store it in a password manager.
 
 ### 3. Create DynamoDB Tables

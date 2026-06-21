@@ -21,23 +21,42 @@ function getTableName() {
   return tableName;
 }
 
-export async function listMatchesForUser(email: string) {
+// Hard upper bound on how many matches a single request will load, so a user
+// with a very large history cannot cause unbounded reads/memory use.
+const MAX_MATCHES = 1000;
+
+export async function listMatchesForUser(email: string, max = MAX_MATCHES) {
   const client = getDynamoClient();
   const tableName = getTableName();
   const normalizedEmail = normalizeEmail(email);
 
-  const response = await client.send(
-    new QueryCommand({
-      TableName: tableName,
-      KeyConditionExpression: "userEmail = :userEmail",
-      ExpressionAttributeValues: {
-        ":userEmail": normalizedEmail,
-      },
-      ScanIndexForward: true,
-    })
-  );
+  const items: MatchRecord[] = [];
+  let exclusiveStartKey: Record<string, unknown> | undefined;
 
-  return (response.Items as MatchRecord[] | undefined) ?? [];
+  // A single Query returns at most 1 MB; page through results so histories
+  // larger than one page are not silently truncated.
+  do {
+    const response = await client.send(
+      new QueryCommand({
+        TableName: tableName,
+        KeyConditionExpression: "userEmail = :userEmail",
+        ExpressionAttributeValues: {
+          ":userEmail": normalizedEmail,
+        },
+        ScanIndexForward: true,
+        ExclusiveStartKey: exclusiveStartKey,
+      })
+    );
+
+    if (response.Items) {
+      items.push(...(response.Items as MatchRecord[]));
+    }
+    exclusiveStartKey = response.LastEvaluatedKey as
+      | Record<string, unknown>
+      | undefined;
+  } while (exclusiveStartKey && items.length < max);
+
+  return items.slice(0, max);
 }
 
 export async function createMatchForUser(email: string, match: MatchRow) {

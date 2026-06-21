@@ -36,7 +36,7 @@ Provision two tables that match the expected schemas:
   - Partition key: `userEmail` (String)
   - Sort key: `matchId` (String)
 
-Grant the IAM identity `dynamodb:PutItem` and `dynamodb:GetItem` permissions on both tables.
+Grant the IAM identity `dynamodb:GetItem`, `dynamodb:PutItem`, and `dynamodb:Query` on both tables (the matches list uses `Query`). Scope the policy to exactly these two table ARNs — do not attach `AmazonDynamoDBFullAccess`.
 
 ### Install Dependencies
 Install the new runtime dependencies (AWS SDK + bcryptjs):
@@ -67,9 +67,20 @@ Visit `http://localhost:3000` for the landing page and `http://localhost:3000/da
 - `npm run lint` – ESLint across the project.
 
 ### Notes
-- The session token uses HMAC-SHA256 and expires after 7 days.
+- The session token uses HMAC-SHA256 (verified in constant time) and expires after 7 days.
 - Match stats are stored per-user in DynamoDB and rehydrated on login.
 - Update Tailwind tokens and copy variants in `globals.css` or component-level classes.
+
+### Security
+- **Headers:** A strict baseline (CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`) is applied to every response in `next.config.ts`.
+- **Auth:** Passwords are bcrypt-hashed (cost 12). Login does a constant-time hash comparison and a dummy hash for unknown accounts to avoid user-enumeration via timing. Cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
+- **Input validation:** All API inputs are validated server-side (email shape, password length, match numeric bounds/invariants, string length caps, body size limit). Client-side checks are convenience only.
+- **Rate limiting:** Auth and write endpoints are rate-limited per client IP.
+
+### Production hardening (requires shared infrastructure)
+The following are intentionally **not** fully implemented because they require a shared/durable store beyond a single instance:
+- **Distributed rate limiting:** `src/lib/rateLimit.ts` is in-process (per instance). For multi-instance or serverless (e.g. Vercel) deployments, back it with Redis/Upstash or DynamoDB-with-TTL for a hard global guarantee.
+- **Server-side session revocation:** Sessions are stateless signed tokens, so logout clears the cookie but a captured token stays valid until expiry. To support instant revocation, add a per-user `tokenVersion` (or a session table) and check it in `readSessionToken`.
 
 ### AWS Setup Reference
 Detailed walkthrough: [`docs/aws-setup.md`](docs/aws-setup.md)
